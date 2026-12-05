@@ -11,9 +11,12 @@ header h1 { margin: 0 0 10px; font-size: 28px; }
 header nav a { margin-right: 18px; color: #0645ad; }
 main { max-width: 900px; margin: 0 auto; padding: 20px; }
 #count { font-weight: bold; }
-article.entry { border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin: 16px 0; }
-article.entry h2 { margin: 0 0 8px; font-size: 20px; }
-article.entry p { margin: 8px 0; }
+article.question { border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin: 16px 0; }
+article.question .stem { margin: 0 0 8px; }
+article.question ul { margin: 8px 0; padding-left: 24px; }
+article.question details { margin-top: 8px; }
+article.question details summary { cursor: pointer; font-weight: bold; }
+article.question details p { margin: 8px 0; }
 </style>
 </head>
 <body>
@@ -26,44 +29,66 @@ article.entry p { margin: 8px 0; }
 </nav>
 </header>
 <main>
-<p id="count">Loading entries&hellip;</p>
-<div id="entries"></div>
+<p id="count">Loading questions&hellip;</p>
+<div id="questions"></div>
 </main>
 <script>
-fetch('data.md')
-  .then(function (r) { if (!r.ok) throw new Error('Could not load data.md'); return r.text(); })
+fetch('questions.md')
+  .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md'); return r.text(); })
   .then(function (text) {
-    var container = document.getElementById('entries');
+    var container = document.getElementById('questions');
     var count = 0;
-    text.split(/\r?\n/).forEach(function (line) {
-      var m = line.match(/^\s*(\d+)\s*\|\s*Scenario:/);
-      if (!m) return;
-      var parts = line.split(/\s\|\s(?=(?:Scenario|Tests|Correct|Point):)/);
-      var fields = { number: parts[0].trim(), Scenario: '', Tests: '', Correct: '', Point: '' };
-      parts.slice(1).forEach(function (part) {
-        var i = part.indexOf(':');
-        if (i > -1) fields[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+    text.split(/\r?\n\s*\r?\n/).forEach(function (block) {
+      var lines = block.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(function (line) { return line.length > 0; });
+      if (!lines.length) return;
+      var head = lines[0].match(/^Q(\d+)\.\s*(.*)$/);
+      if (!head) return;
+      var stem = head[2];
+      var choices = [];
+      var answer = '';
+      var point = '';
+      lines.slice(1).forEach(function (line) {
+        var choice = line.match(/^([A-E])\.\s*(.*)$/);
+        var ans = line.match(/^Answer:\s*(.*)$/);
+        var pt = line.match(/^Point:\s*(.*)$/);
+        if (choice) choices.push(choice[0]);
+        else if (ans) answer = ans[1];
+        else if (pt) point = pt[1];
+        else stem += ' ' + line;
       });
       var article = document.createElement('article');
-      article.className = 'entry';
-      var h = document.createElement('h2');
-      h.textContent = fields.number;
-      article.appendChild(h);
-      [['Scenario', fields.Scenario], ['Tests', fields.Tests], ['Correct', fields.Correct], ['Point', fields.Point]].forEach(function (pair) {
-        var p = document.createElement('p');
-        var strong = document.createElement('strong');
-        strong.textContent = pair[0] + ': ';
-        p.appendChild(strong);
-        p.appendChild(document.createTextNode(pair[1]));
-        article.appendChild(p);
+      article.className = 'question';
+      var stemEl = document.createElement('p');
+      stemEl.className = 'stem';
+      var strong = document.createElement('strong');
+      strong.textContent = 'Q' + head[1] + '. ' + stem;
+      stemEl.appendChild(strong);
+      article.appendChild(stemEl);
+      var list = document.createElement('ul');
+      choices.forEach(function (choice) {
+        var item = document.createElement('li');
+        item.textContent = choice;
+        list.appendChild(item);
       });
+      article.appendChild(list);
+      var details = document.createElement('details');
+      var summary = document.createElement('summary');
+      summary.textContent = 'Answer';
+      details.appendChild(summary);
+      var answerEl = document.createElement('p');
+      answerEl.textContent = 'Answer: ' + answer;
+      details.appendChild(answerEl);
+      var pointEl = document.createElement('p');
+      pointEl.textContent = 'Point: ' + point;
+      details.appendChild(pointEl);
+      article.appendChild(details);
       container.appendChild(article);
       count++;
     });
-    document.getElementById('count').textContent = count + ' entries';
+    document.getElementById('count').textContent = count + ' questions';
   })
   .catch(function (err) {
-    document.getElementById('count').textContent = 'Could not load the entries. ' + err.message;
+    document.getElementById('count').textContent = 'Could not load the questions. ' + err.message;
   });
 </script>
 </body>
