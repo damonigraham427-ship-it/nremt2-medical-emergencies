@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NREMT #2 — Medical Emergencies</title>
+<style>
+body { font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #222; background: #fff; margin: 0; }
+header { background: #f2f2f2; padding: 24px 20px; border-bottom: 1px solid #ccc; }
+header h1 { margin: 0 0 10px; font-size: 28px; }
+header nav a { margin-right: 18px; color: #0645ad; }
+main { max-width: 900px; margin: 0 auto; padding: 20px; }
+#count { font-weight: bold; }
+article.entry { border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin: 16px 0; }
+article.entry h2 { margin: 0 0 8px; font-size: 20px; }
+article.entry p { margin: 8px 0; }
+</style>
+</head>
+<body>
+<header>
+<h1>NREMT #2 — Medical Emergencies</h1>
+<nav>
+<a href="https://study.pocketprep.com/quiz/76ZDfD3fDh">Pocket Prep review page</a>
+<a href="https://study.pocketprep.com/quiz/5lCLBefz3K">Pocket Prep review page</a>
+<a href="https://damonigraham427-ship-it.github.io/exams/exams.html">&larr; Exams</a>
+</nav>
+</header>
+<main>
+<p id="count">Loading entries&hellip;</p>
+<div id="entries"></div>
+</main>
+<script>
+fetch('data.md')
+  .then(function (r) { if (!r.ok) throw new Error('Could not load data.md'); return r.text(); })
+  .then(function (text) {
+    var container = document.getElementById('entries');
+    var count = 0;
+    text.split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^\s*(\d+)\s*\|\s*Scenario:/);
+      if (!m) return;
+      var parts = line.split(/\s\|\s(?=(?:Scenario|Tests|Correct|Point):)/);
+      var fields = { number: parts[0].trim(), Scenario: '', Tests: '', Correct: '', Point: '' };
+      parts.slice(1).forEach(function (part) {
+        var i = part.indexOf(':');
+        if (i > -1) fields[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+      });
+      var article = document.createElement('article');
+      article.className = 'entry';
+      var h = document.createElement('h2');
+      h.textContent = fields.number;
+      article.appendChild(h);
+      [['Scenario', fields.Scenario], ['Tests', fields.Tests], ['Correct', fields.Correct], ['Point', fields.Point]].forEach(function (pair) {
+        var p = document.createElement('p');
+        var strong = document.createElement('strong');
+        strong.textContent = pair[0] + ': ';
+        p.appendChild(strong);
+        p.appendChild(document.createTextNode(pair[1]));
+        article.appendChild(p);
+      });
+      container.appendChild(article);
+      count++;
+    });
+    document.getElementById('count').textContent = count + ' entries';
+  })
+  .catch(function (err) {
+    document.getElementById('count').textContent = 'Could not load the entries. ' + err.message;
+  });
+</script>
+</body>
+</html>
