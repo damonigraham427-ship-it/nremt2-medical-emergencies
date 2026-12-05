@@ -57,6 +57,7 @@ article.format-item .correct-answer { margin: 8px 0; }
 </header>
 <main>
 <p id="progress">Answered: 0 of 134</p>
+  <button id="reset-test" type="button">Reset test</button>
 <p id="count">Loading questions&hellip;</p>
 <div id="questions"></div>
 <section id="formats-section">
@@ -260,7 +261,7 @@ window.addEventListener('beforeunload', function () {
 state.scrollY = window.scrollY || window.pageYOffset || 0;
 saveState();
 });
-fetch('questions.md')
+document.getElementById('reset-test').addEventListener('click',function(){if(!confirm('Reset this test? All your saved answers for this subject will be cleared.'))return;state.questions={};state.scrollY=0;try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}setTimeout(function(){location.reload();},1800);});fetch('questions.md')
 .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md'); return r.text(); })
 .then(function (text) {
 var container = document.getElementById('questions');
@@ -286,7 +287,7 @@ else stem += ' ' + line;
 });
 var isMulti = correctLetters.length > 1;
 var q = { qid: qid, stem: stem, choices: choices, correctLetters: correctLetters, point: point, isMulti: isMulti };
-container.appendChild(createQuestionArticle(q));
+if (!getQ(qid).judged) container.appendChild(createQuestionArticle(q));
 count++;
 });
 total = count;
