@@ -71,7 +71,7 @@ var answered = 0;
 Object.keys(state.questions).forEach(function (id) { if (state.questions[id] && state.questions[id].judged) answered++; });
 document.getElementById('progress').textContent = 'Answered: ' + answered + ' of ' + total;
 }
-function createQuestionArticle(q, {
+function createQuestionArticle(q) {
 var qid = q.qid;
 var stem = q.stem;
 var choices = q.choices;
