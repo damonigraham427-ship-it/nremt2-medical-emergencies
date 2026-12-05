@@ -12,7 +12,6 @@ header nav a { margin-right: 18px; color: #0645ad; }
 main { max-width: 900px; margin: 0 auto; padding: 20px; }
 #count { font-weight: bold; }
 #progress { font-weight: bold; }
-#missed-section { margin-top: 32px; border-top: 2px solid #ccc; padding-top: 8px; }
 article.question { border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin: 16px 0; }
 article.question .stem { margin: 0 0 8px; }
 article.question .choices { margin: 8px 0; }
@@ -41,10 +40,6 @@ button.check-btn { font: inherit; padding: 8px 14px; margin: 8px 0; cursor: poin
 <p id="progress">Answered: 0 of 134</p>
 <p id="count">Loading questions&hellip;</p>
 <div id="questions"></div>
-<section id="missed-section">
-<h2>Missed questions</h2>
-<div id="missed"></div>
-</section>
 </main>
 <script>
 (function () {
@@ -68,36 +63,15 @@ if (state.questions[id]) return state.questions[id];
 return { picked: [], judged: false, correct: false, right: false };
 }
 var total = 0;
-var allQuestions = [];
-var mainRefresh = {};
 function isAnswerCorrect(picked, correctLetters) {
 return picked.length === correctLetters.length && correctLetters.every(function (l) { return picked.indexOf(l) !== -1; });
-}
-function isMissed(qid, correctLetters) {
-var q = state.questions[qid];
-if (!q || !q.judged) return false;
-var picked = Array.isArray(q.picked) ? q.picked : [];
-return !isAnswerCorrect(picked, correctLetters);
 }
 function updateProgress() {
 var answered = 0;
 Object.keys(state.questions).forEach(function (id) { if (state.questions[id] && state.questions[id].judged) answered++; });
 document.getElementById('progress').textContent = 'Answered: ' + answered + ' of ' + total;
 }
-function renderMissed() {
-var box = document.getElementById('missed');
-if (!box) return;
-box.innerHTML = '';
-var missed = allQuestions.filter(function (q) { return isMissed(q.qid, q.correctLetters); });
-if (!missed.length) {
-var p = document.createElement('p');
-p.textContent = 'No missed questions yet.';
-box.appendChild(p);
-return;
-}
-missed.forEach(function (q) { box.appendChild(createQuestionArticle(q, true)); });
-}
-function createQuestionArticle(q, isMissedCopy) {
+function createQuestionArticle(q, {
 var qid = q.qid;
 var stem = q.stem;
 var choices = q.choices;
@@ -105,17 +79,12 @@ var correctLetters = q.correctLetters;
 var point = q.point;
 var isMulti = q.isMulti;
 var savedQ;
-if (isMissedCopy) {
-savedQ = { picked: [], judged: false, correct: false, right: false };
-} else {
 savedQ = getQ(qid);
 if (!Array.isArray(savedQ.picked)) savedQ.picked = [];
 savedQ.picked = savedQ.picked.filter(function (l) { return choices.some(function (c) { return c.letter === l; }); });
-}
 var article = document.createElement('article');
 article.className = 'question';
 article.setAttribute('data-question', qid);
-if (isMissedCopy) article.setAttribute('data-missed', 'true');
 var stemEl = document.createElement('p');
 stemEl.className = 'stem';
 var strong = document.createElement('strong');
@@ -174,18 +143,6 @@ btn.disabled = false;
 pointEl.classList.remove('visible');
 if (checkBtn) checkBtn.disabled = false;
 }
-function commitMissedAnswer(picked, isCorrect) {
-var realQ = getQ(qid);
-state.questions[qid] = realQ;
-realQ.picked = isCorrect ? correctLetters.slice() : picked.slice();
-realQ.judged = true;
-realQ.correct = isCorrect;
-realQ.right = isCorrect;
-saveState();
-if (mainRefresh[qid]) mainRefresh[qid]();
-updateProgress();
-renderMissed();
-}
 choices.forEach(function (choice) {
 buttons[choice.letter].addEventListener('click', function () {
 if (savedQ.judged) return;
@@ -194,23 +151,16 @@ savedQ.picked = [choice.letter];
 savedQ.judged = true;
 savedQ.correct = correctLetters.indexOf(choice.letter) !== -1;
 savedQ.right = savedQ.correct;
-if (isMissedCopy) {
-commitMissedAnswer(savedQ.picked, savedQ.correct);
-} else {
 state.questions[qid] = savedQ;
 saveState();
 applyJudged();
 updateProgress();
-renderMissed();
-}
 } else {
-var i = savedQ.picked.indexOf(choice.letter);
+  var i = savedQ.picked.indexOf(choice.letter);
 if (i === -1) savedQ.picked.push(choice.letter);
 else savedQ.picked.splice(i, 1);
-if (!isMissedCopy) {
 state.questions[qid] = savedQ;
 saveState();
-}
 applyUnjudged();
 }
 });
@@ -219,28 +169,11 @@ if (checkBtn) {
 checkBtn.addEventListener('click', function () {
 if (savedQ.judged) return;
 savedQ.judged = true;
-if (isMissedCopy) {
-commitMissedAnswer(savedQ.picked, isAnswerCorrect(savedQ.picked, correctLetters));
-} else {
 state.questions[qid] = savedQ;
 saveState();
 applyJudged();
 updateProgress();
-renderMissed();
-}
 });
-}
-if (!isMissedCopy) {
-mainRefresh[qid] = function () {
-var realQ = state.questions[qid];
-if (realQ) {
-savedQ.picked = Array.isArray(realQ.picked) ? realQ.picked.slice() : [];
-savedQ.judged = realQ.judged;
-savedQ.correct = realQ.correct;
-savedQ.right = realQ.right;
-}
-applyJudged();
-};
 }
 if (savedQ.judged) applyJudged();
 else applyUnjudged();
@@ -280,14 +213,12 @@ else stem += ' ' + line;
 });
 var isMulti = correctLetters.length > 1;
 var q = { qid: qid, stem: stem, choices: choices, correctLetters: correctLetters, point: point, isMulti: isMulti };
-allQuestions.push(q);
-container.appendChild(createQuestionArticle(q, false));
+container.appendChild(createQuestionArticle(q));
 count++;
 });
 total = count;
 document.getElementById('count').textContent = count + ' questions';
 updateProgress();
-renderMissed();
 if (state.scrollY) {
 window.scrollTo(0, state.scrollY);
 requestAnimationFrame(function () { window.scrollTo(0, state.scrollY); });
