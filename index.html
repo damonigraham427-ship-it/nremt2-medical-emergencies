@@ -11,7 +11,7 @@ header h1 { margin: 0 0 10px; font-size: 28px; }
 header nav a { margin-right: 18px; color: #0645ad; }
 main { max-width: 900px; margin: 0 auto; padding: 20px; }
 #count { font-weight: bold; }
-#progress { font-weight: bold; }
+#progress { font-weight: bold; } dialog { border: 1px solid #888; border-radius: 6px; padding: 16px; } dialog button { font: inherit; padding: 8px 14px; margin: 8px 4px 0 0; cursor: pointer; }
 article.question { border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin: 16px 0; }
 article.question .stem { margin: 0 0 8px; }
 article.question .choices { margin: 8px 0; }
@@ -57,7 +57,7 @@ article.format-item .correct-answer { margin: 8px 0; }
 </header>
 <main>
 <p id="progress">Answered: 0 of 134</p>
-  <button id="reset-test" type="button">Reset test</button>
+  <button id="reset-test" type="button">Reset test</button><dialog id="reset-dialog"><p>Reset this test? All your saved answers for this subject will be cleared.</p><button id="reset-confirm" type="button">Reset test</button> <button id="reset-cancel" type="button">Cancel</button></dialog>
 <p id="count">Loading questions&hellip;</p>
 <div id="questions"></div>
 <section id="formats-section">
@@ -261,7 +261,7 @@ window.addEventListener('beforeunload', function () {
 state.scrollY = window.scrollY || window.pageYOffset || 0;
 saveState();
 });
-document.getElementById('reset-test').addEventListener('click',function(){if(!confirm('Reset this test? All your saved answers for this subject will be cleared.'))return;state.questions={};state.scrollY=0;try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}setTimeout(function(){location.reload();},1800);});fetch('questions.md')
+document.getElementById('reset-test').addEventListener('click',function(){document.getElementById('reset-dialog').showModal();});document.getElementById('reset-confirm').addEventListener('click',function(){document.getElementById('reset-dialog').close();state.questions={};state.scrollY=0;try{localStorage.setItem(KEY,JSON.stringify({questions:{},scrollY:0}));}catch(e){}setTimeout(function(){location.reload();},1800);});document.getElementById('reset-cancel').addEventListener('click',function(){document.getElementById('reset-dialog').close();});fetch('questions.md')
 .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md'); return r.text(); })
 .then(function (text) {
 var container = document.getElementById('questions');
