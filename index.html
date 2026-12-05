@@ -25,6 +25,7 @@ button.choice:disabled { cursor: default; }
 article.question .point { margin: 8px 0; display: none; }
 article.question .point.visible { display: block; }
 button.check-btn { font: inherit; padding: 8px 14px; margin: 8px 0; cursor: pointer; }
+.sync-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:960px;margin:0 auto .5rem;padding:.5rem .75rem;border:1px solid #ddd;border-radius:8px;background:#f9fafb;font-size:.9rem}.sync-bar button{cursor:pointer;padding:.35rem .75rem;border:1px solid #222;border-radius:6px;background:#222;color:#fff}
 </style>
 </head>
 <body>
@@ -41,22 +42,49 @@ button.check-btn { font: inherit; padding: 8px 14px; margin: 8px 0; cursor: poin
 <p id="count">Loading questions&hellip;</p>
 <div id="questions"></div>
 </main>
+<script src="sync.js?v=1"></script>
 <script>
 (function () {
-var KEY = 'nremt2-state-v1';
-var state = { questions: {}, scrollY: 0, scrollTop: 0 };
+var KEY = 'nremt2-state-v2-medical-emergencies';
+var state = { questions: {}, scrollY: 0 };
+var scrollTouched = false;
 try {
-var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-if (saved && typeof saved === 'object') {
-if (saved.questions && typeof saved.questions === 'object') state.questions = saved.questions;
-if (typeof saved.scrollY === 'number') state.scrollY = saved.scrollY;
-else if (typeof saved.scrollTop === 'number') state.scrollY = saved.scrollTop;
-}
+var raw = localStorage.getItem(KEY);
+if (raw) { var parsed = JSON.parse(raw); if (parsed && typeof parsed === 'object') { state.questions = parsed.questions || {}; state.scrollY = parsed.scrollY || 0; } }
 } catch (e) {}
 if ('scrollRestoration' in history) { try { history.scrollRestoration = 'manual'; } catch (e) {} }
+function readStored() {
+try {
+var r = localStorage.getItem(KEY);
+if (!r) { return null; }
+var p = JSON.parse(r);
+if (p && typeof p === 'object') { return p; }
+} catch (e) {}
+return null;
+}
+function betterQuestion(mine, theirs) {
+if (!theirs) { return mine; }
+if (!mine) { return theirs; }
+if (theirs.judged && !mine.judged) { return theirs; }
+return mine;
+}
 function saveState() {
-state.scrollTop = state.scrollY;
-try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+try {
+var stored = readStored();
+var storedQuestions = (stored && stored.questions && typeof stored.questions === 'object') ? stored.questions : {};
+var merged = { questions: {}, scrollY: state.scrollY };
+var allKeys = {};
+Object.keys(storedQuestions).forEach(function (k) { allKeys[k] = true; });
+Object.keys(state.questions).forEach(function (k) { allKeys[k] = true; });
+Object.keys(allKeys).forEach(function (k) {
+var m = betterQuestion(state.questions[k], storedQuestions[k]);
+if (m) { merged.questions[k] = m; }
+});
+if (stored && !scrollTouched && typeof stored.scrollY === 'number') { merged.scrollY = stored.scrollY; }
+Object.keys(merged.questions).forEach(function (k) { state.questions[k] = merged.questions[k]; });
+state.scrollY = merged.scrollY;
+localStorage.setItem(KEY, JSON.stringify(merged));
+} catch (e) {}
 }
 function getQ(id) {
 if (state.questions[id]) return state.questions[id];
@@ -181,8 +209,21 @@ return article;
 }
 window.addEventListener('scroll', function () {
 state.scrollY = window.scrollY || window.pageYOffset || 0;
+scrollTouched = true;
 saveState();
 }, { passive: true });
+window.addEventListener('storage', function (e) {
+if (!e || e.key !== KEY || !e.newValue) { return; }
+try {
+var p = JSON.parse(e.newValue);
+if (!p || typeof p !== 'object') { return; }
+if (p.questions && typeof p.questions === 'object') {
+Object.keys(p.questions).forEach(function (k) { state.questions[k] = betterQuestion(state.questions[k], p.questions[k]); });
+}
+if (!scrollTouched && typeof p.scrollY === 'number') { state.scrollY = p.scrollY; }
+updateProgress();
+} catch (err) {}
+});
 window.addEventListener('beforeunload', function () {
 state.scrollY = window.scrollY || window.pageYOffset || 0;
 saveState();
