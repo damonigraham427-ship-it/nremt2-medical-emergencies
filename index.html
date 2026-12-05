@@ -11,12 +11,20 @@ header h1 { margin: 0 0 10px; font-size: 28px; }
 header nav a { margin-right: 18px; color: #0645ad; }
 main { max-width: 900px; margin: 0 auto; padding: 20px; }
 #count { font-weight: bold; }
+#progress { font-weight: bold; }
 article.question { border: 1px solid #ccc; border-radius: 6px; padding: 16px; margin: 16px 0; }
 article.question .stem { margin: 0 0 8px; }
-article.question ul { margin: 8px 0; padding-left: 24px; }
-article.question details { margin-top: 8px; }
-article.question details summary { cursor: pointer; font-weight: bold; }
-article.question details p { margin: 8px 0; }
+article.question .choices { margin: 8px 0; }
+button.choice { display: block; width: 100%; text-align: left; font: inherit; line-height: 1.6; color: #222; background: #fff; border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; margin: 6px 0; cursor: pointer; }
+button.choice:hover:not(:disabled) { background: #f2f2f2; }
+button.choice.selected { background: #dbeafe; border-color: #2563eb; }
+button.choice.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; }
+button.choice.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+button.choice.correct-outline { outline: 3px solid #16a34a; outline-offset: 1px; border-color: #16a34a; }
+button.choice:disabled { cursor: default; }
+article.question .point { margin: 8px 0; display: none; }
+article.question .point.visible { display: block; }
+button.check-btn { font: inherit; padding: 8px 14px; margin: 8px 0; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -29,67 +37,182 @@ article.question details p { margin: 8px 0; }
 </nav>
 </header>
 <main>
+<p id="progress">Answered: 0 of 134</p>
 <p id="count">Loading questions&hellip;</p>
 <div id="questions"></div>
 </main>
 <script>
-fetch('questions.md')
-  .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md'); return r.text(); })
-  .then(function (text) {
-    var container = document.getElementById('questions');
-    var count = 0;
-    text.split(/\r?\n\s*\r?\n/).forEach(function (block) {
-      var lines = block.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(function (line) { return line.length > 0; });
-      if (!lines.length) return;
-      var head = lines[0].match(/^Q(\d+)\.\s*(.*)$/);
-      if (!head) return;
-      var stem = head[2];
-      var choices = [];
-      var answer = '';
-      var point = '';
-      lines.slice(1).forEach(function (line) {
-        var choice = line.match(/^([A-E])\.\s*(.*)$/);
-        var ans = line.match(/^Answer:\s*(.*)$/);
-        var pt = line.match(/^Point:\s*(.*)$/);
-        if (choice) choices.push(choice[0]);
-        else if (ans) answer = ans[1];
-        else if (pt) point = pt[1];
-        else stem += ' ' + line;
-      });
-      var article = document.createElement('article');
-      article.className = 'question';
-      var stemEl = document.createElement('p');
-      stemEl.className = 'stem';
-      var strong = document.createElement('strong');
-      strong.textContent = 'Q' + head[1] + '. ' + stem;
-      stemEl.appendChild(strong);
-      article.appendChild(stemEl);
-      var list = document.createElement('ul');
-      choices.forEach(function (choice) {
-        var item = document.createElement('li');
-        item.textContent = choice;
-        list.appendChild(item);
-      });
-      article.appendChild(list);
-      var details = document.createElement('details');
-      var summary = document.createElement('summary');
-      summary.textContent = 'Answer';
-      details.appendChild(summary);
-      var answerEl = document.createElement('p');
-      answerEl.textContent = 'Answer: ' + answer;
-      details.appendChild(answerEl);
-      var pointEl = document.createElement('p');
-      pointEl.textContent = 'Point: ' + point;
-      details.appendChild(pointEl);
-      article.appendChild(details);
-      container.appendChild(article);
-      count++;
-    });
-    document.getElementById('count').textContent = count + ' questions';
-  })
-  .catch(function (err) {
-    document.getElementById('count').textContent = 'Could not load the questions. ' + err.message;
+(function () {
+  var KEY = 'nremt2-state-v1';
+  var state = { questions: {}, scrollY: 0, scrollTop: 0 };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      if (saved.questions && typeof saved.questions === 'object') state.questions = saved.questions;
+      if (typeof saved.scrollY === 'number') state.scrollY = saved.scrollY;
+      else if (typeof saved.scrollTop === 'number') state.scrollY = saved.scrollTop;
+    }
+  } catch (e) {}
+  if ('scrollRestoration' in history) { try { history.scrollRestoration = 'manual'; } catch (e) {} }
+  function saveState() {
+    state.scrollTop = state.scrollY;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function getQ(id) {
+    if (state.questions[id]) return state.questions[id];
+    return { picked: [], judged: false, correct: false, right: false };
+  }
+  var total = 0;
+  function updateProgress() {
+    var answered = 0;
+    Object.keys(state.questions).forEach(function (id) { if (state.questions[id] && state.questions[id].judged) answered++; });
+    document.getElementById('progress').textContent = 'Answered: ' + answered + ' of ' + total;
+  }
+  window.addEventListener('scroll', function () {
+    state.scrollY = window.scrollY || window.pageYOffset || 0;
+    saveState();
+  }, { passive: true });
+  window.addEventListener('beforeunload', function () {
+    state.scrollY = window.scrollY || window.pageYOffset || 0;
+    saveState();
   });
+  fetch('questions.md')
+    .then(function (r) { if (!r.ok) throw new Error('Could not load questions.md'); return r.text(); })
+    .then(function (text) {
+      var container = document.getElementById('questions');
+      var count = 0;
+      text.split(/\r?\n\s*\r?\n/).forEach(function (block) {
+        var lines = block.split(/\r?\n/).map(function (line) { return line.trim(); }).filter(function (line) { return line.length > 0; });
+        if (!lines.length) return;
+        var head = lines[0].match(/^Q(\d+)\.\s*(.*)$/);
+        if (!head) return;
+        var qid = head[1];
+        var stem = head[2];
+        var choices = [];
+        var correctLetters = [];
+        var point = '';
+        lines.slice(1).forEach(function (line) {
+          var choice = line.match(/^([A-E])\.\s*(.*)$/);
+          var ans = line.match(/^Answer:\s*(.*)$/);
+          var pt = line.match(/^Point:\s*(.*)$/);
+          if (choice) choices.push({ letter: choice[1], text: choice[2] });
+          else if (ans) correctLetters = ans[1].match(/[A-E]/g) || [];
+          else if (pt) point = pt[1];
+          else stem += ' ' + line;
+        });
+        var isMulti = correctLetters.length > 1;
+        var savedQ = getQ(qid);
+        if (!Array.isArray(savedQ.picked)) savedQ.picked = [];
+        savedQ.picked = savedQ.picked.filter(function (l) { return choices.some(function (c) { return c.letter === l; }); });
+        var article = document.createElement('article');
+        article.className = 'question';
+        article.setAttribute('data-question', qid);
+        var stemEl = document.createElement('p');
+        stemEl.className = 'stem';
+        var strong = document.createElement('strong');
+        strong.textContent = 'Q' + qid + '. ' + stem;
+        stemEl.appendChild(strong);
+        article.appendChild(stemEl);
+        var choicesEl = document.createElement('div');
+        choicesEl.className = 'choices';
+        var buttons = {};
+        choices.forEach(function (choice) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'choice';
+          btn.setAttribute('data-letter', choice.letter);
+          btn.textContent = choice.letter + '. ' + choice.text;
+          buttons[choice.letter] = btn;
+          choicesEl.appendChild(btn);
+        });
+        article.appendChild(choicesEl);
+        var pointEl = document.createElement('p');
+        pointEl.className = 'point';
+        pointEl.textContent = 'Point: ' + point;
+        article.appendChild(pointEl);
+        var checkBtn = null;
+        if (isMulti) {
+          checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.className = 'check-btn';
+          checkBtn.textContent = 'Check answer';
+          article.appendChild(checkBtn);
+        }
+        function applyJudged() {
+          var picked = savedQ.picked.slice();
+          var isCorrect = picked.length === correctLetters.length && correctLetters.every(function (l) { return picked.indexOf(l) !== -1; });
+          savedQ.correct = isCorrect;
+          savedQ.right = isCorrect;
+          choices.forEach(function (choice) {
+            var btn = buttons[choice.letter];
+            var isPicked = picked.indexOf(choice.letter) !== -1;
+            var isAns = correctLetters.indexOf(choice.letter) !== -1;
+            btn.classList.remove('correct', 'wrong', 'correct-outline', 'selected');
+            if (isPicked && isAns) btn.classList.add('correct');
+            else if (isPicked && !isAns) btn.classList.add('wrong');
+            else if (!isPicked && isAns) btn.classList.add('correct-outline');
+            btn.disabled = true;
+          });
+          if (checkBtn) checkBtn.disabled = true;
+          pointEl.classList.add('visible');
+        }
+        function applyUnjudged() {
+          choices.forEach(function (choice) {
+            var btn = buttons[choice.letter];
+            btn.classList.toggle('selected', savedQ.picked.indexOf(choice.letter) !== -1);
+            btn.disabled = false;
+          });
+          pointEl.classList.remove('visible');
+          if (checkBtn) checkBtn.disabled = false;
+        }
+        choices.forEach(function (choice) {
+          buttons[choice.letter].addEventListener('click', function () {
+            if (savedQ.judged) return;
+            state.questions[qid] = savedQ;
+            if (!isMulti) {
+              savedQ.picked = [choice.letter];
+              savedQ.judged = true;
+              savedQ.correct = correctLetters.indexOf(choice.letter) !== -1;
+              savedQ.right = savedQ.correct;
+              saveState();
+              applyJudged();
+              updateProgress();
+            } else {
+              var i = savedQ.picked.indexOf(choice.letter);
+              if (i === -1) savedQ.picked.push(choice.letter);
+              else savedQ.picked.splice(i, 1);
+              saveState();
+              applyUnjudged();
+            }
+          });
+        });
+        if (checkBtn) {
+          checkBtn.addEventListener('click', function () {
+            if (savedQ.judged) return;
+            state.questions[qid] = savedQ;
+            savedQ.judged = true;
+            saveState();
+            applyJudged();
+            updateProgress();
+          });
+        }
+        if (savedQ.judged) applyJudged();
+        else applyUnjudged();
+        container.appendChild(article);
+        count++;
+      });
+      total = count;
+      document.getElementById('count').textContent = count + ' questions';
+      updateProgress();
+      if (state.scrollY) {
+        window.scrollTo(0, state.scrollY);
+        requestAnimationFrame(function () { window.scrollTo(0, state.scrollY); });
+      }
+    })
+    .catch(function (err) {
+      document.getElementById('count').textContent = 'Could not load the questions. ' + err.message;
+    });
+})();
 </script>
 </body>
 </html>
