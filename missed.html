@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NREMT #2 — Medical Emergencies — Missed questions</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;margin:0;background:#f3f1ea;color:#222}
+header{background:#fff;border-bottom:1px solid #d8d3c4;padding:16px 20px}
+h1{margin:0 0 8px;font-size:20px}
+nav a{margin-right:16px;color:#1a5fb4;text-decoration:none}
+main{max-width:780px;margin:24px auto;padding:0 16px 48px}
+article{border:1px solid #ddd;background:#fff;border-radius:8px;padding:16px;margin:0 0 16px}
+article h2{font-size:17px;margin:0 0 12px}
+.options button{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border:1px solid #999;border-radius:6px;background:#fff;cursor:pointer}
+.options button.correct{background:#d6f5d6;border-color:#2e7d32}
+.options button.wrong{background:#ffd7d7;border-color:#b3261e}
+.options button.picked{background:#e3ecfb;border-color:#1a5fb4}
+button:disabled{cursor:default}
+.point{color:#444}
+.result{font-weight:700}
+.result.correct{color:#2e7d32}
+.result.wrong{color:#b3261e}
+.format{margin:0 0 12px}
+.format h2{font-size:16px}
+.format .answer{font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>NREMT #2 — Medical Emergencies</h1>
+<nav>
+<a href="https://damonigraham427-ship-it.github.io/nremt2/">← NREMT #2</a>
+<a href="https://www.pocketprep.com/exams/nremt-emt/?utm_source=chatgpt.com" target="_blank" rel="noopener">Pocket Prep — NREMT EMT</a>
+<a href="https://www.pocketprep.com/exams/nremt-paramedic/?utm_source=chatgpt.com" target="_blank" rel="noopener">Pocket Prep — NREMT Paramedic</a>
+<a href="https://damonigraham427-ship-it.github.io/nremt2-medical-emergencies/">← Exams</a>
+</nav>
+</header>
+<main>
+<h2>Missed questions</h2>
+<p id="count">Loading questions…</p>
+<div id="questions"></div>
+<p id="empty" hidden>No missed questions yet.</p>
+</main>
+<script src="sync.js?v=1"></script>
+<script>
+(function(){
+'use strict';
+var KEY='nremt2-state-v2-medical-emergencies';
+var CLOUD_KEY='nremt2:medical-emergencies';
+var state;
+function readStored(){try{var raw=localStorage.getItem(KEY);if(!raw)return{questions:{},scrollY:0};var parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object')return{questions:{},scrollY:0};if(!parsed.questions||typeof parsed.questions!=='object')parsed.questions={};if(typeof parsed.scrollY!=='number')parsed.scrollY=0;return parsed;}catch(e){return{questions:{},scrollY:0};}}
+state=readStored();
+function getQ(qid){var q=state.questions[String(qid)];if(!q){q={picked:[],judged:false,correct:false,right:false};state.questions[String(qid)]=q;}return q;}
+function writeState(){try{localStorage.setItem(KEY,JSON.stringify({questions:state.questions,scrollY:state.scrollY||0}));}catch(e){}}
+function parseQuestions(text){var blocks=text.split(/\n\s*\n/);var out=[];blocks.forEach(function(block){var lines=block.split('\n').map(function(s){return s.trim();}).filter(function(s){return s.length;});if(lines.length<2)return;var m=lines[0].match(/^(\d+)\.\s+(.*)$/);if(!m)return;var q={id:m[1],text:m[2],choices:[],correct:[],point:''};lines.forEach(function(line){var cm=line.match(/^([A-E])\.\s+(.*)$/);if(cm){q.choices.push({letter:cm[1],text:cm[2]});return;}var am=line.match(/^Answer:\s*(.*)$/i);if(am){q.correct=am[1].split(',').map(function(s){return s.trim().toUpperCase();}).filter(Boolean);return;}var pm=line.match(/^Point:\s*(.*)$/i);if(pm){q.point=pm[1];}});if(q.choices.length&&q.correct.length)out.push(q);});return out;}
+function isAnswerCorrect(picked,correct){return picked.length===correct.length&&picked.slice().sort().join()===correct.slice().sort().join();}
+function createQuestionArticle(q){
+var qid=String(q.id);
+var attempt={picked:[],judged:false,correct:false,right:false};
+var article=document.createElement('article');article.className='question';article.id='q'+qid;
+var h2=document.createElement('h2');h2.textContent=q.id+'. '+q.text;article.appendChild(h2);
+var options=document.createElement('div');options.className='options';article.appendChild(options);
+var point=document.createElement('p');point.className='point';point.textContent='Point: '+q.point;point.style.display='none';article.appendChild(point);
+var result=document.createElement('p');result.className='result';result.style.display='none';article.appendChild(result);
+var isMulti=q.correct.length>1;
+var checkBtn=null;
+if(isMulti){checkBtn=document.createElement('button');checkBtn.type='button';checkBtn.textContent='Check answer';checkBtn.style.display='none';article.appendChild(checkBtn);}
+function applyUnjudged(){point.style.display='none';result.style.display='none';if(checkBtn)checkBtn.style.display=attempt.picked.length?'':'none';Array.prototype.forEach.call(options.children,function(btn){btn.disabled=false;btn.classList.remove('correct','wrong','picked');if(attempt.picked.indexOf(btn.dataset.letter)>=0)btn.classList.add('picked');});}
+function applyJudged(){var correct=isAnswerCorrect(attempt.picked,q.correct);attempt.judged=true;attempt.correct=correct;attempt.right=correct;Array.prototype.forEach.call(options.children,function(btn){btn.disabled=true;var isPicked=attempt.picked.indexOf(btn.dataset.letter)>=0;var isCorrect=q.correct.indexOf(btn.dataset.letter)>=0;if(isCorrect)btn.classList.add('correct');if(isPicked&&!isCorrect)btn.classList.add('wrong');btn.classList.remove('picked');});if(checkBtn)checkBtn.style.display='none';point.style.display='';result.style.display='';result.textContent=correct?'Correct!':'Incorrect.';result.className='result '+(correct?'correct':'wrong');}
+q.choices.forEach(function(c){var btn=document.createElement('button');btn.type='button';btn.dataset.letter=c.letter;btn.textContent=c.letter+'. '+c.text;btn.addEventListener('click',function(){if(attempt.judged)return;if(isMulti){var idx=attempt.picked.indexOf(c.letter);if(idx>=0)attempt.picked.splice(idx,1);else attempt.picked.push(c.letter);applyUnjudged();}else{attempt.picked=[c.letter];if(isAnswerCorrect(attempt.picked,q.correct)){state.questions[qid]={picked:attempt.picked.slice(),judged:true,correct:true,right:true};writeState();applyJudged();}else{attempt.picked=[];applyUnjudged();}}});options.appendChild(btn);});
+if(checkBtn){checkBtn.addEventListener('click',function(){if(attempt.judged||!attempt.picked.length)return;if(isAnswerCorrect(attempt.picked,q.correct)){state.questions[qid]={picked:attempt.picked.slice(),judged:true,correct:true,right:true};writeState();applyJudged();}else{attempt.picked=[];applyUnjudged();}});}
+applyUnjudged();
+return article;
+}
+fetch('questions.md').then(function(r){if(!r.ok)throw new Error('Failed to load questions.md');return r.text();}).then(function(text){var qs=parseQuestions(text);var container=document.getElementById('questions');var countEl=document.getElementById('count');var emptyEl=document.getElementById('empty');var missed=0;qs.forEach(function(q){var saved=getQ(q.id);if(saved.judged&&!saved.correct&&!saved.right){container.appendChild(createQuestionArticle(q));missed++;}});countEl.textContent=missed+' missed question'+(missed===1?'':'s');emptyEl.hidden=missed>0;}).catch(function(){document.getElementById('count').textContent='Could not load questions.';});
+})();
+</script>
+</body>
+</html>
